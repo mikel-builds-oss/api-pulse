@@ -1,3 +1,18 @@
+﻿export function interpolateEnv(value, env = process.env) {
+  if (typeof value === 'string') {
+    return value.replace(/\$\{([A-Z0-9_]+)\}/gi, (_, key) => env[key] ?? '');
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) => interpolateEnv(item, env));
+  }
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.entries(value).map(([k, v]) => [k, interpolateEnv(v, env)]),
+    );
+  }
+  return value;
+}
+
 function getByPath(obj, dotPath) {
   if (!obj || typeof obj !== 'object' || !dotPath) return undefined;
   return dotPath.split('.').reduce((acc, key) => (acc == null ? undefined : acc[key]), obj);
@@ -78,7 +93,8 @@ async function attemptRequest(target) {
   }
 }
 
-export async function checkEndpoint(target) {
+export async function checkEndpoint(rawTarget, env = process.env) {
+  const target = interpolateEnv(rawTarget, env);
   const name = target.name || target.url;
   const retries = Math.max(0, Number(target.retries ?? 0));
   let attemptsUsed = 0;

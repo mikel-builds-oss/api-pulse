@@ -32,6 +32,23 @@ function evaluateJsonChecks(body, jsonChecks = []) {
   return failures;
 }
 
+function evaluateHeaderChecks(headers, headerChecks = {}) {
+  const failures = [];
+  for (const [key, expected] of Object.entries(headerChecks)) {
+    const actual = headers.get(key.toLowerCase());
+    if (actual === null) {
+      failures.push(`missing header "${key}"`);
+    } else if (!actual.toLowerCase().includes(String(expected).toLowerCase())) {
+      failures.push(`header "${key}" ("${actual}") does not include "${expected}"`);
+    }
+  }
+  return failures;
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 async function attemptRequest(target) {
   const {
     url,
@@ -42,6 +59,7 @@ async function attemptRequest(target) {
     maxLatencyMs = null,
     timeoutMs = 5000,
     jsonChecks = [],
+    headerChecks = {},
   } = target;
 
   const controller = new AbortController();
@@ -64,6 +82,8 @@ async function attemptRequest(target) {
     if (typeof maxLatencyMs === 'number' && latencyMs > maxLatencyMs) {
       reasons.push(`latency ${latencyMs}ms > budget ${maxLatencyMs}ms`);
     }
+    reasons.push(...evaluateHeaderChecks(response.headers, headerChecks));
+
     if (jsonChecks.length > 0) {
       const text = await response.text();
       try {
@@ -97,6 +117,7 @@ export async function checkEndpoint(rawTarget, env = process.env) {
   const target = interpolateEnv(rawTarget, env);
   const name = target.name || target.url;
   const retries = Math.max(0, Number(target.retries ?? 0));
+  const retryDelayMs = Math.max(0, Number(target.retryDelayMs ?? 150));
   let attemptsUsed = 0;
   let lastResult = null;
 
@@ -104,6 +125,9 @@ export async function checkEndpoint(rawTarget, env = process.env) {
     attemptsUsed = i + 1;
     lastResult = await attemptRequest(target);
     if (lastResult.ok) break;
+    if (i < retries && retryDelayMs > 0) {
+      await sleep(retryDelayMs * (2 ** i));
+    }
   }
 
   return {

@@ -1,8 +1,8 @@
 {
   "name": "api-pulse",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "type": "module",
-  "description": "Zero-dependency Node.js CLI for API health checks, latency budgets, JSON assertions, env interpolation, and OpenAPI 3.x config generation.",
+  "description": "Zero-dependency Node.js CLI for API health checks, latency budgets, JSON/header assertions, JUnit/Markdown reports, watch mode, webhooks, and OpenAPI 3.x import.",
   "bin": {
     "api-pulse": "./src/cli.js"
   },
